@@ -7,7 +7,6 @@ const options = {
   canvasId: 'c',
   rows: 6,
   cols: 6,
-  scale: 0.8,
   imageSelector: '[jjp-image]',
   neighboursSensitivity: 20,
 };
