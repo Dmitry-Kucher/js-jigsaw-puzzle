@@ -8,7 +8,6 @@ const options = {
   rows: 6,
   cols: 6,
   imageSelector: '[jjp-image]',
-  neighboursSensitivity: 20,
 };
 const gameLoop = new Gameloop(options);
 
