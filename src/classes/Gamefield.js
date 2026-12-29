@@ -28,8 +28,9 @@ export default class Gamefield {
       document.body.appendChild(canvasElement);
     }
     const canvas = new fabric.Canvas(canvasId, {
-      renderOnAddRemove: false,
-      backgroundColor: '#0f0',
+      renderOnAddRemove: true,
+      selection: false,
+      backgroundColor: '#253831',
       width: this.getWidth(),
       height: this.getHeight(),
     });

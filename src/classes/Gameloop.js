@@ -20,16 +20,18 @@ export default class Gameloop {
   }
 
   start() {
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       const options = this.getOptions();
+      await document.querySelector(options.imageSelector).decode();
+      const width = document.querySelector('.scene').clientWidth;
       const gameField = new Gamefield({
-        width: 1420,
-        height: 2048,
+        width,
+        height: Math.max(300, Math.round(width * 0.72)),
         canvasId: options.canvasId,
       });
       const canvas = gameField.getCanvas();
       this.setCanvas(canvas);
-      this.drawPieces(options.scale);
+      this.drawPieces(width / 1600);
       canvas.on('object:selected', () => {
         if (window.debugApp) {
           const activeObject = canvas.getActiveObject();
@@ -38,6 +40,7 @@ export default class Gameloop {
       });
       canvas.on('object:modified', () => {
         const activeObject = canvas.getActiveObject();
+        if (!activeObject) return;
         activeObject.trigger('recalculate');
         const activeObjectNeighbours = this.getNeighbours(activeObject);
         let isMerged = false;
@@ -72,18 +75,25 @@ export default class Gameloop {
     image.splitImageToPieces({ colLength: options.cols, rowLength: options.rows });
     const pieces = image.getImagePieces();
 
+    const columns = 8;
+    const slots = Array.from({ length: columns * 6 }, (_, index) => index);
+    for (let index = slots.length - 1; index > 0; index--) {
+      const other = Math.floor(Math.random() * (index + 1));
+      [slots[index], slots[other]] = [slots[other], slots[index]];
+    }
+    const columnWidth = canvas.getWidth() / columns;
+    const rowHeight = canvas.getHeight() / 6;
     pieces.forEach((piece, piecePosition) => {
-      const last = piecePosition === (pieces.length - 1);
-      const drawCallback = Gameloop.drawCallback.bind(null, { canvas, last, piecePosition, scale });
-      fabric.Image.fromURL(piece.getContent(), drawCallback);
+      const slot = slots[piecePosition];
+      const left = slot % columns * columnWidth + columnWidth * 0.07;
+      const top = Math.floor(slot / columns) * rowHeight + rowHeight * 0.12;
+      fabric.Image.fromURL(piece.getContent(), (img) => {
+        Gameloop.drawCallback({ canvas, piecePosition, scale, left, top }, img);
+      });
     });
   }
 
-  static drawCallback(additionalParams, img) {
-    const { canvas, last, piecePosition, scale } = additionalParams;
-    const top = fabric.util.getRandomInt(0, 300);
-    const left = fabric.util.getRandomInt(0, 300);
-
+  static drawCallback({ canvas, piecePosition, scale, left, top }, img) {
     img.set('hasControls', false);
     img.set('hasBorders', false);
     img.set('top', top);
@@ -92,9 +102,6 @@ export default class Gameloop {
     img.scale(scale);
 
     canvas.add(img);
-    if (last) {
-      canvas.renderAll();
-    }
   }
 
   getNeighbours(examObject) {

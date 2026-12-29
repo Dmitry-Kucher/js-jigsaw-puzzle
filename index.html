@@ -3,38 +3,50 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Drag pieces together to rebuild the image. Matching neighbours join and can then be moved as a group.">
-  <title>Image Puzzle · Browser demo</title>
+  <meta name="description" content="Reassemble a photograph by dragging and joining 36 pieces.">
+  <title>Image Puzzle · 36 pieces</title>
   <style>
     * { box-sizing: border-box }
-    body { margin: 0; background: #101725; color: #eef4fa; font: 16px/1.55 system-ui, sans-serif }
-    main { max-width: 860px; padding: 28px 16px; margin: auto }
-    h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem) }
-    p { color: #b8c6da; margin: .5rem 0 1rem }
-    nav { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 20px }
-    a { color: #a4d5ff }
-    button { padding: .5em .9em; border: 0; border-radius: 6px; background: #a4d5ff; color: #101725; font: inherit; cursor: pointer }
-    details { margin-bottom: 16px }
-    summary { cursor: pointer }
-    details img { display: block; max-width: 100%; max-height: 280px; margin-top: 8px }
-    .scene { height: clamp(290px, 60vh, 590px); overflow: auto; border: 1px solid #465570; border-radius: 10px }
+    body { margin: 0; background: #192722; color: #f8f2e7; font: 16px/1.5 system-ui, sans-serif }
+    main { max-width: 1150px; margin: auto; padding: 22px clamp(14px, 4vw, 36px) }
+    h1 { margin: 2px 0 0; font: 600 clamp(2.6rem, 8vw, 4.5rem)/1 Georgia, serif }
+    p { margin: 10px 0 16px; color: #c9d4c7 }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 210px); gap: 18px; align-items: start }
+    .scene { border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px #52695d }
     canvas { display: block; touch-action: none }
+    aside { padding: 14px; border-radius: 12px; background: #2a3c34 }
+    figure { margin: 0 }
+    figcaption { margin-top: 6px; color: #d3ddce; font-size: .9rem }
+    figure img { display: block; width: 100%; max-height: 165px; object-fit: contain; border-radius: 7px }
+    nav { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 18px }
+    a { color: #e4d59e }
+    button { font: inherit; background: #e4d59e; color: #273128; border: 0; border-radius: 7px; padding: 8px 14px; cursor: pointer }
+    @media (max-width: 680px) {
+      .layout { grid-template-columns: 1fr }
+      aside { grid-row: 1; padding: 8px }
+      figure { display: flex; align-items: center; gap: 12px }
+      figure img { width: 105px; height: auto }
+    }
   </style>
 </head>
 <body>
   <main>
     <h1>Image Puzzle</h1>
-    <p>Drag pieces together to rebuild the image. Matching neighbours join and can then be moved as a group.</p>
+    <p>Drag neighbouring pieces together. Joined pieces move as a group.</p>
+    <div class="layout">
+      <div class="scene" aria-label="Puzzle board"><canvas id="c"></canvas></div>
+      <aside>
+        <figure><img jjp-image src="app/img/memory.jpg" alt="Reference image for the puzzle"><figcaption>Reference image · 36 pieces</figcaption></figure>
+      </aside>
+    </div>
     <nav aria-label="Demo">
-      <button type="button" onclick="location.reload()">Restart</button>
+      <button type="button" onclick="location.reload()">Shuffle pieces</button>
       <a href="https://github.com/Dmitry-Kucher/js-jigsaw-puzzle">Source on GitHub</a>
       <a href="https://lenpro.ru/en/#game-demos">Portfolio</a>
     </nav>
-    <details><summary>Preview the image</summary><img src="app/img/memory.jpg" alt="Reference image for the puzzle"></details><div class="scene" tabindex="0" aria-label="Puzzle board"><img jjp-image src="app/img/memory.jpg" alt="" hidden><canvas id="c"></canvas></div>
     <noscript>Enable JavaScript to play this demo.</noscript>
   </main>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/1.7.11/fabric.min.js"></script>
-  <script src="app/lib/polyfill.min.js"></script>
   <script src="app/dist/bundle.js"></script>
 </body>
 </html>
