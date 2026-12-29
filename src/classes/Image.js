@@ -17,7 +17,10 @@ export default class Image {
   }
 
   getFabricImageInstance() {
-    return this.imageInstance || new fabric.Image(this.imageElement);
+    return this.imageInstance || new fabric.Image(this.imageElement, {
+      width: this.imageElement.naturalWidth,
+      height: this.imageElement.naturalHeight,
+    });
   }
 
   splitImageToPieces({ colLength = 6, rowLength = 6 } = {}) {
