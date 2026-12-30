@@ -30,7 +30,11 @@ export default class Gameloop {
       this.status = document.querySelector('#puzzle-status');
       this.completion = document.querySelector('#painting-completion');
       this.difficulty = document.querySelector('#difficulty');
-      this.difficulty.addEventListener('change', () => this.drawPieces());
+      this.difficulty.addEventListener('change', () => {
+        if (!this.image) return;
+        this.drawPieces();
+        this.emitActivity('difficulty');
+      });
       this.canvas = new Gamefield({
         width: boardWidth,
         height: boardHeight,
@@ -60,7 +64,12 @@ export default class Gameloop {
         }
       });
       this.canvas.on('object:modified', ({ target }) => {
-        if (target) this.drop(target);
+        if (!target) return;
+        if (!this.roundStarted) {
+          this.roundStarted = true;
+          this.emitActivity('start');
+        }
+        this.drop(target);
       });
       const defaultImage = this.preview.src;
       const params = new URLSearchParams(location.search);
@@ -92,7 +101,7 @@ export default class Gameloop {
     const painting = paintings[id];
     const page = new URL(painting.page, location.origin);
     if (page.origin !== location.origin) throw new Error('External painting page');
-    return { ...painting, page: page.href };
+    return { ...painting, id, page: page.href };
   }
 
   async setImage(url, painting = null) {
@@ -110,7 +119,17 @@ export default class Gameloop {
     this.painting = painting;
     this.preview.src = url;
     this.drawPieces();
+    this.emitActivity('open');
     return true;
+  }
+
+  emitActivity(action) {
+    const { cols, rows } = this.geometry;
+    const isLocalImage = this.image.src.startsWith('blob:');
+    const source = this.painting ? 'catalogue' : (isLocalImage ? 'local' : 'sample');
+    document.dispatchEvent(new CustomEvent('puzzle:activity', {
+      detail: { action, painting: this.painting?.id, source, pieces: cols * rows },
+    }));
   }
 
   drawPieces() {
@@ -119,6 +138,8 @@ export default class Gameloop {
     this.canvas.remove(...this.canvas.getObjects().slice());
     this.status.textContent = '';
     this.completion.hidden = true;
+    this.roundStarted = false;
+    this.roundFinished = false;
     const selected = Number(this.difficulty.value);
     const size = allowedSizes.includes(selected) ? selected : 6;
     const tileWidth = 528 / size;
@@ -218,7 +239,9 @@ export default class Gameloop {
     object.setCoords();
     this.canvas.renderAll();
     const { cols, rows } = this.geometry;
-    if (this.tiles(object).length === cols * rows) {
+    if (!this.roundFinished && this.tiles(object).length === cols * rows) {
+      this.roundFinished = true;
+      this.emitActivity('complete');
       this.status.textContent = messages.complete;
       if (this.painting) {
         document.querySelector('#painting-title').textContent = this.painting.title;
