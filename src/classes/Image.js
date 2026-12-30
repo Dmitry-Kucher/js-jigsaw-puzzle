@@ -24,11 +24,6 @@ function drawEdge(context, x, y, dx, dy, tab, depth) {
 export default function makePieces(image, { cols, rows, tileWidth, tileHeight, padding, depth }) {
   const width = cols * tileWidth;
   const height = rows * tileHeight;
-  const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight);
-  const imageWidth = image.naturalWidth * scale;
-  const imageHeight = image.naturalHeight * scale;
-  const offsetX = (width - imageWidth) / 2;
-  const offsetY = (height - imageHeight) / 2;
   const horizontal = (col, row) => (col * 5 + row * 3) % 7 < 3 ? 1 : -1;
   const vertical = (col, row) => (col * 7 + row * 5) % 9 < 4 ? -1 : 1;
 
@@ -36,8 +31,8 @@ export default function makePieces(image, { cols, rows, tileWidth, tileHeight, p
     const col = index % cols;
     const row = Math.floor(index / cols);
     const canvas = document.createElement('canvas');
-    canvas.width = (tileWidth + padding * 2) * resolution;
-    canvas.height = (tileHeight + padding * 2) * resolution;
+    canvas.width = Math.ceil((tileWidth + padding * 2) * resolution);
+    canvas.height = Math.ceil((tileHeight + padding * 2) * resolution);
     const context = canvas.getContext('2d');
     context.scale(resolution, resolution);
     context.translate(padding, padding);
@@ -52,7 +47,7 @@ export default function makePieces(image, { cols, rows, tileWidth, tileHeight, p
     context.clip();
     context.fillStyle = '#d9cfb8';
     context.fillRect(-padding, -padding, tileWidth + 2 * padding, tileHeight + 2 * padding);
-    context.drawImage(image, offsetX - col * tileWidth, offsetY - row * tileHeight, imageWidth, imageHeight);
+    context.drawImage(image, -col * tileWidth, -row * tileHeight, width, height);
     context.restore();
     context.lineWidth = 1;
     context.strokeStyle = '#fff8e690';
