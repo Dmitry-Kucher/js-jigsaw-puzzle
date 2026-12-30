@@ -142,9 +142,11 @@ export default class Gameloop {
     this.roundFinished = false;
     const selected = Number(this.difficulty.value);
     const size = allowedSizes.includes(selected) ? selected : 6;
-    const tileWidth = 528 / size;
-    const tileHeight = 396 / size;
-    const depth = tileHeight * 0.20;
+    const { naturalWidth, naturalHeight } = this.image;
+    const imageScale = Math.min(528 / naturalWidth, 396 / naturalHeight);
+    const tileWidth = naturalWidth * imageScale / size;
+    const tileHeight = naturalHeight * imageScale / size;
+    const depth = Math.min(tileWidth, tileHeight) * 0.20;
     const padding = Math.ceil(depth + 2);
     this.geometry = { cols: size, rows: size, tileWidth, tileHeight, padding, depth };
     document.querySelector('#piece-count').textContent = `${size * size} ${messages.pieces}`;
@@ -189,7 +191,8 @@ export default class Gameloop {
   snapTarget(object) {
     const origin = this.origin(object);
     const tiles = this.tiles(object);
-    let closest = this.geometry.tileHeight * 0.27;
+    const { tileWidth, tileHeight } = this.geometry;
+    let closest = Math.min(tileWidth, tileHeight) * 0.27;
     let match;
     for (const candidate of this.canvas.getObjects()) {
       if (candidate === object) continue;
