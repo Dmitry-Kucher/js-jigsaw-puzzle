@@ -1,21 +1,21 @@
-import Image from './Image';
+import makePieces, { tileWidth, tileHeight } from './Image';
 import Gamefield from './Gamefield';
 
 const boardWidth = 880;
 const boardHeight = 620;
-const tileWidth = 88;
-const tileHeight = 66;
 const snapDistance = 18;
 
 export default class Gameloop {
   constructor(options) {
     this.options = options;
+    this.imageRequest = 0;
   }
 
   start() {
     document.addEventListener('DOMContentLoaded', async () => {
       const scene = document.querySelector('.scene');
-      await document.querySelector(this.options.imageSelector).decode();
+      this.preview = document.querySelector(this.options.imageSelector);
+      this.status = document.querySelector('#puzzle-status');
       this.canvas = new Gamefield({
         width: boardWidth,
         height: boardHeight,
@@ -30,18 +30,64 @@ export default class Gameloop {
       };
       new ResizeObserver(resize).observe(scene);
       resize();
-      this.drawPieces();
+      document.querySelector('#shuffle').addEventListener('click', () => this.drawPieces());
+      const input = document.querySelector('#puzzle-image');
+      input.addEventListener('change', async () => {
+        const [file] = input.files;
+        input.value = '';
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        if (await this.setImage(url)) {
+          if (this.localImageUrl) URL.revokeObjectURL(this.localImageUrl);
+          this.localImageUrl = url;
+        } else {
+          URL.revokeObjectURL(url);
+        }
+      });
       this.canvas.on('object:modified', ({ target }) => {
         if (target) this.drop(target);
       });
+      const defaultImage = this.preview.src;
+      const imageParam = new URLSearchParams(location.search).get('image');
+      let loaded = false;
+      if (imageParam) {
+        try {
+          const image = new URL(imageParam, location.origin);
+          loaded = image.origin === location.origin && await this.setImage(image.href);
+        } catch {
+          // A malformed URL falls back to the default image.
+        }
+      }
+      if (!loaded && await this.setImage(defaultImage) && imageParam) {
+        this.status.textContent = 'Could not open that picture. The default picture is ready.';
+      }
+      input.disabled = false;
     });
   }
 
-  drawPieces() {
-    const { cols, rows, imageSelector } = this.options;
-    const image = new Image(imageSelector);
-    image.splitImageToPieces({ colLength: cols, rowLength: rows });
+  async setImage(url) {
+    const request = ++this.imageRequest;
+    const image = new window.Image();
+    image.src = url;
+    try {
+      await image.decode();
+    } catch {
+      if (request === this.imageRequest) this.status.textContent = 'Could not open this picture. Choose an image your browser supports.';
+      return false;
+    }
+    if (request !== this.imageRequest) return false;
+    this.image = image;
+    this.preview.src = url;
+    this.drawPieces();
+    return true;
+  }
 
+  drawPieces() {
+    if (!this.image) return;
+    this.canvas.discardActiveObject();
+    this.canvas.remove(...this.canvas.getObjects().slice());
+    this.status.textContent = '';
+    const { cols, rows } = this.options;
     const columns = 8;
     const slots = Array.from({ length: columns * rows }, (_, index) => index);
     for (let index = slots.length - 1; index > 0; index--) {
@@ -50,20 +96,19 @@ export default class Gameloop {
     }
     const columnWidth = boardWidth / columns;
     const rowHeight = boardHeight / rows;
-    image.getImagePieces().forEach((piece, index) => {
+    makePieces(this.image, cols, rows).forEach(({ canvas, col, row, scale }, index) => {
       const slot = slots[index];
-      fabric.Image.fromURL(piece.getContent(), (tile) => {
-        tile.set({
-          hasControls: false,
-          hasBorders: false,
-          left: slot % columns * columnWidth + 10,
-          top: Math.floor(slot / columns) * rowHeight + 14,
-          scaleX: tileWidth / tile.width,
-          scaleY: tileHeight / tile.height,
-        });
-        tile.puzzleCell = { col: index % cols, row: Math.floor(index / cols) };
-        this.canvas.add(tile);
+      const tile = new fabric.Image(canvas, {
+        hasControls: false,
+        hasBorders: false,
+        perPixelTargetFind: true,
+        left: slot % columns * columnWidth,
+        top: Math.floor(slot / columns) * rowHeight + 8,
+        scaleX: scale,
+        scaleY: scale,
       });
+      tile.puzzleCell = { col, row };
+      this.canvas.add(tile);
     });
   }
 
@@ -112,7 +157,7 @@ export default class Gameloop {
       });
       tile.setCoords();
     }
-    const group = new fabric.Group(tiles, { hasControls: false, hasBorders: false });
+    const group = new fabric.Group(tiles, { hasControls: false, hasBorders: false, perPixelTargetFind: true });
     this.canvas.add(group);
     return group;
   }
@@ -131,7 +176,7 @@ export default class Gameloop {
     object.setCoords();
     this.canvas.renderAll();
     if (this.tiles(object).length === this.options.rows * this.options.cols) {
-      document.querySelector('#puzzle-status').textContent = 'Puzzle complete!';
+      this.status.textContent = 'Puzzle complete!';
     }
   }
 }
