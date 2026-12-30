@@ -1,9 +1,21 @@
-import makePieces, { tileWidth, tileHeight } from './Image';
+import makePieces from './Image';
 import Gamefield from './Gamefield';
 
 const boardWidth = 880;
 const boardHeight = 620;
-const snapDistance = 18;
+const allowedSizes = [4, 6, 8];
+
+const messages = document.documentElement.lang === 'ru' ? {
+  invalid: 'Не удалось открыть изображение. Выберите другой файл.',
+  fallback: 'Картина недоступна. Можно собрать изображение из примера.',
+  complete: 'Пазл собран!',
+  pieces: 'деталей',
+} : {
+  invalid: 'Could not open this picture. Choose an image your browser supports.',
+  fallback: 'Could not open that picture. The default picture is ready.',
+  complete: 'Puzzle complete!',
+  pieces: 'pieces',
+};
 
 export default class Gameloop {
   constructor(options) {
@@ -16,6 +28,9 @@ export default class Gameloop {
       const scene = document.querySelector('.scene');
       this.preview = document.querySelector(this.options.imageSelector);
       this.status = document.querySelector('#puzzle-status');
+      this.completion = document.querySelector('#painting-completion');
+      this.difficulty = document.querySelector('#difficulty');
+      this.difficulty.addEventListener('change', () => this.drawPieces());
       this.canvas = new Gamefield({
         width: boardWidth,
         height: boardHeight,
@@ -48,35 +63,51 @@ export default class Gameloop {
         if (target) this.drop(target);
       });
       const defaultImage = this.preview.src;
-      const imageParam = new URLSearchParams(location.search).get('image');
+      const params = new URLSearchParams(location.search);
+      const paintingId = params.get('painting');
+      const imageParam = params.get('image');
       let loaded = false;
-      if (imageParam) {
+      if (paintingId || imageParam) {
         try {
-          const image = new URL(imageParam, location.origin);
-          loaded = image.origin === location.origin && await this.setImage(image.href);
+          const painting = paintingId ? await this.loadPainting(paintingId) : null;
+          const image = new URL(painting?.image ?? imageParam, location.origin);
+          loaded = image.origin === location.origin && await this.setImage(image.href, painting);
         } catch {
-          // A malformed URL falls back to the default image.
+          // A malformed URL or missing catalogue entry falls back to the default image.
         }
       }
-      if (!loaded && await this.setImage(defaultImage) && imageParam) {
-        this.status.textContent = 'Could not open that picture. The default picture is ready.';
+      if (!loaded && await this.setImage(defaultImage) && (paintingId || imageParam)) {
+        this.status.textContent = messages.fallback;
       }
       input.disabled = false;
+      this.difficulty.disabled = false;
     });
   }
 
-  async setImage(url) {
+  async loadPainting(id) {
+    const response = await fetch('paintings.json');
+    if (!response.ok) throw new Error('Painting catalogue unavailable');
+    const paintings = await response.json();
+    if (!Object.hasOwn(paintings, id)) throw new Error('Painting not found');
+    const painting = paintings[id];
+    const page = new URL(painting.page, location.origin);
+    if (page.origin !== location.origin) throw new Error('External painting page');
+    return { ...painting, page: page.href };
+  }
+
+  async setImage(url, painting = null) {
     const request = ++this.imageRequest;
     const image = new window.Image();
     image.src = url;
     try {
       await image.decode();
     } catch {
-      if (request === this.imageRequest) this.status.textContent = 'Could not open this picture. Choose an image your browser supports.';
+      if (request === this.imageRequest) this.status.textContent = messages.invalid;
       return false;
     }
     if (request !== this.imageRequest) return false;
     this.image = image;
+    this.painting = painting;
     this.preview.src = url;
     this.drawPieces();
     return true;
@@ -87,8 +118,17 @@ export default class Gameloop {
     this.canvas.discardActiveObject();
     this.canvas.remove(...this.canvas.getObjects().slice());
     this.status.textContent = '';
-    const { cols, rows } = this.options;
-    const columns = 8;
+    this.completion.hidden = true;
+    const selected = Number(this.difficulty.value);
+    const size = allowedSizes.includes(selected) ? selected : 6;
+    const tileWidth = 528 / size;
+    const tileHeight = 396 / size;
+    const depth = tileHeight * 0.20;
+    const padding = Math.ceil(depth + 2);
+    this.geometry = { cols: size, rows: size, tileWidth, tileHeight, padding, depth };
+    document.querySelector('#piece-count').textContent = `${size * size} ${messages.pieces}`;
+    const columns = Math.floor(boardWidth / (tileWidth + padding * 2));
+    const { rows } = this.geometry;
     const slots = Array.from({ length: columns * rows }, (_, index) => index);
     for (let index = slots.length - 1; index > 0; index--) {
       const other = Math.floor(Math.random() * (index + 1));
@@ -96,7 +136,7 @@ export default class Gameloop {
     }
     const columnWidth = boardWidth / columns;
     const rowHeight = boardHeight / rows;
-    makePieces(this.image, cols, rows).forEach(({ canvas, col, row, scale }, index) => {
+    makePieces(this.image, this.geometry).forEach(({ canvas, col, row, scale }, index) => {
       const slot = slots[index];
       const tile = new fabric.Image(canvas, {
         hasControls: false,
@@ -117,6 +157,7 @@ export default class Gameloop {
   }
 
   origin(object) {
+    const { tileWidth, tileHeight } = this.geometry;
     const cells = this.tiles(object).map(tile => tile.puzzleCell);
     return {
       x: object.left - Math.min(...cells.map(cell => cell.col)) * tileWidth,
@@ -127,7 +168,7 @@ export default class Gameloop {
   snapTarget(object) {
     const origin = this.origin(object);
     const tiles = this.tiles(object);
-    let closest = snapDistance;
+    let closest = this.geometry.tileHeight * 0.27;
     let match;
     for (const candidate of this.canvas.getObjects()) {
       if (candidate === object) continue;
@@ -145,6 +186,7 @@ export default class Gameloop {
   }
 
   merge(object, candidate) {
+    const { tileWidth, tileHeight } = this.geometry;
     const origin = this.origin(candidate);
     const tiles = [...this.tiles(object), ...this.tiles(candidate)];
     this.canvas.discardActiveObject();
@@ -175,8 +217,15 @@ export default class Gameloop {
     });
     object.setCoords();
     this.canvas.renderAll();
-    if (this.tiles(object).length === this.options.rows * this.options.cols) {
-      this.status.textContent = 'Puzzle complete!';
+    const { cols, rows } = this.geometry;
+    if (this.tiles(object).length === cols * rows) {
+      this.status.textContent = messages.complete;
+      if (this.painting) {
+        document.querySelector('#painting-title').textContent = this.painting.title;
+        document.querySelector('#painting-author').textContent = this.painting.author;
+        document.querySelector('#painting-back').href = this.painting.page;
+        this.completion.hidden = false;
+      }
     }
   }
 }

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Reassemble a photograph by dragging and joining 36 pieces.">
-  <title>Image Puzzle · 36 pieces</title>
+  <meta name="description" content="Reassemble a photograph by dragging and joining interlocking pieces.">
+  <title>Image Puzzle</title>
   <style>
     * { box-sizing: border-box }
     body { margin: 0; background: #192722; color: #f8f2e7; font: 16px/1.5 system-ui, sans-serif }
@@ -22,6 +22,9 @@
     a { color: #e4d59e }
     .image-picker { display: grid; gap: 5px; margin-top: 14px; font-size: .9rem }
     input[type=file] { min-width: 0; width: 100%; color: #e4d59e; font: inherit }
+    select { font: inherit; margin-top: 4px; padding: 5px 8px; border-radius: 6px }
+    #painting-completion { padding: 14px; margin-top: 10px; background: #2a3c34; border-radius: 10px }
+    #painting-completion h2, #painting-completion p { margin: 0 0 5px }
     #puzzle-status { color: #e4d59e; margin-top: 8px }
     button { font: inherit; background: #e4d59e; color: #273128; border: 0; border-radius: 7px; padding: 8px 14px; cursor: pointer }
     @media (max-width: 680px) {
@@ -39,11 +42,21 @@
     <div class="layout">
       <div class="scene" aria-label="Puzzle board"><canvas id="c"></canvas></div>
       <aside>
-        <figure><img jjp-image src="app/img/memory.jpg" alt="Reference image for the puzzle"><figcaption>Reference image · 36 pieces</figcaption></figure>
+        <figure><img jjp-image src="app/img/memory.jpg" alt="Reference image for the puzzle"><figcaption>Reference image · <span id="piece-count">36 pieces</span></figcaption></figure>
+        <label class="image-picker">Piece count
+          <select id="difficulty" disabled>
+            <option value="4">16</option><option value="6" selected>36</option><option value="8">64</option>
+          </select>
+        </label>
         <label class="image-picker">Use your own picture <input id="puzzle-image" type="file" accept="image/*" disabled></label>
       </aside>
     </div>
     <div id="puzzle-status" role="status"></div>
+    <section id="painting-completion" aria-labelledby="painting-title" hidden>
+      <h2 id="painting-title"></h2>
+      <p id="painting-author"></p>
+      <a id="painting-back">Back to the painting</a>
+    </section>
 
     <nav aria-label="Demo">
       <button type="button" id="shuffle">Shuffle pieces</button>

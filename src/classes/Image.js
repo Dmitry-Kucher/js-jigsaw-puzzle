@@ -1,9 +1,6 @@
-export const tileWidth = 88;
-export const tileHeight = 66;
-const padding = 11;
 const resolution = 2;
 
-function drawEdge(context, x, y, dx, dy, tab) {
+function drawEdge(context, x, y, dx, dy, tab, depth) {
   const endX = x + dx;
   const endY = y + dy;
   if (tab === 0) {
@@ -17,13 +14,14 @@ function drawEdge(context, x, y, dx, dy, tab) {
     x + along * dx + out * tab * dy / length,
     y + along * dy - out * tab * dx / length,
   ];
-  context.lineTo(...position(0.39, 0));
-  context.bezierCurveTo(...position(0.49, 0), ...position(0.34, 10), ...position(0.5, 10));
-  context.bezierCurveTo(...position(0.66, 10), ...position(0.51, 0), ...position(0.61, 0));
+  context.lineTo(...position(0.37, 0));
+  context.bezierCurveTo(...position(0.43, 0), ...position(0.46, 0.18 * depth), ...position(0.43, 0.34 * depth));
+  context.bezierCurveTo(...position(0.28, 1.22 * depth), ...position(0.72, 1.22 * depth), ...position(0.57, 0.34 * depth));
+  context.bezierCurveTo(...position(0.54, 0.18 * depth), ...position(0.57, 0), ...position(0.63, 0));
   context.lineTo(endX, endY);
 }
 
-export default function makePieces(image, cols, rows) {
+export default function makePieces(image, { cols, rows, tileWidth, tileHeight, padding, depth }) {
   const width = cols * tileWidth;
   const height = rows * tileHeight;
   const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight);
@@ -31,8 +29,8 @@ export default function makePieces(image, cols, rows) {
   const imageHeight = image.naturalHeight * scale;
   const offsetX = (width - imageWidth) / 2;
   const offsetY = (height - imageHeight) / 2;
-  const horizontal = (col, row) => (col + row) % 2 ? 1 : -1;
-  const vertical = (col, row) => (col + row) % 2 ? -1 : 1;
+  const horizontal = (col, row) => (col * 5 + row * 3) % 7 < 3 ? 1 : -1;
+  const vertical = (col, row) => (col * 7 + row * 5) % 9 < 4 ? -1 : 1;
 
   return Array.from({ length: cols * rows }, (_, index) => {
     const col = index % cols;
@@ -45,10 +43,10 @@ export default function makePieces(image, cols, rows) {
     context.translate(padding, padding);
     context.beginPath();
     context.moveTo(0, 0);
-    drawEdge(context, 0, 0, tileWidth, 0, row === 0 ? 0 : -horizontal(col, row - 1));
-    drawEdge(context, tileWidth, 0, 0, tileHeight, col === cols - 1 ? 0 : vertical(col, row));
-    drawEdge(context, tileWidth, tileHeight, -tileWidth, 0, row === rows - 1 ? 0 : horizontal(col, row));
-    drawEdge(context, 0, tileHeight, 0, -tileHeight, col === 0 ? 0 : -vertical(col - 1, row));
+    drawEdge(context, 0, 0, tileWidth, 0, row === 0 ? 0 : -horizontal(col, row - 1), depth);
+    drawEdge(context, tileWidth, 0, 0, tileHeight, col === cols - 1 ? 0 : vertical(col, row), depth);
+    drawEdge(context, tileWidth, tileHeight, -tileWidth, 0, row === rows - 1 ? 0 : horizontal(col, row), depth);
+    drawEdge(context, 0, tileHeight, 0, -tileHeight, col === 0 ? 0 : -vertical(col - 1, row), depth);
     context.closePath();
     context.save();
     context.clip();
