@@ -20,6 +20,9 @@
     figure img { display: block; width: 100%; max-height: 165px; object-fit: contain; border-radius: 7px }
     nav { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 18px }
     a { color: #e4d59e }
+    .image-picker { display: grid; gap: 5px; margin-top: 14px; font-size: .9rem }
+    input[type=file] { min-width: 0; width: 100%; color: #e4d59e; font: inherit }
+    #puzzle-status { color: #e4d59e; margin-top: 8px }
     button { font: inherit; background: #e4d59e; color: #273128; border: 0; border-radius: 7px; padding: 8px 14px; cursor: pointer }
     @media (max-width: 680px) {
       .layout { grid-template-columns: 1fr }
@@ -37,12 +40,13 @@
       <div class="scene" aria-label="Puzzle board"><canvas id="c"></canvas></div>
       <aside>
         <figure><img jjp-image src="app/img/memory.jpg" alt="Reference image for the puzzle"><figcaption>Reference image · 36 pieces</figcaption></figure>
+        <label class="image-picker">Use your own picture <input id="puzzle-image" type="file" accept="image/*" disabled></label>
       </aside>
     </div>
     <div id="puzzle-status" role="status"></div>
 
     <nav aria-label="Demo">
-      <button type="button" onclick="location.reload()">Shuffle pieces</button>
+      <button type="button" id="shuffle">Shuffle pieces</button>
       <a href="https://github.com/Dmitry-Kucher/js-jigsaw-puzzle">Source on GitHub</a>
       <a href="https://lenpro.ru/en/#game-demos">Portfolio</a>
     </nav>

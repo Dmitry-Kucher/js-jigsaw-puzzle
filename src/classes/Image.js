@@ -1,54 +1,64 @@
-/**
- * Created by dima on 09/06/2017.
- */
-import Piece from './Piece';
-import Composition from './Composition';
+export const tileWidth = 88;
+export const tileHeight = 66;
+const padding = 11;
+const resolution = 2;
 
-export default class Image {
-  constructor(selector) {
-    const imageSelector = `img${selector}`;
-    this.imageElement = document.querySelector(imageSelector);
-    if (!this.imageElement) {
-      throw Error(`There is no img element with provided selector ${imageSelector}`);
-    }
-
-    this.imageInstance = this.getFabricImageInstance();
-    this.imagePieces = new Composition();
+function drawEdge(context, x, y, dx, dy, tab) {
+  const endX = x + dx;
+  const endY = y + dy;
+  if (tab === 0) {
+    context.lineTo(endX, endY);
+    return;
   }
 
-  getFabricImageInstance() {
-    return this.imageInstance || new fabric.Image(this.imageElement, {
-      width: this.imageElement.naturalWidth,
-      height: this.imageElement.naturalHeight,
-    });
-  }
+  // Every shared edge is traversed in opposite directions by its two pieces.
+  const length = Math.hypot(dx, dy);
+  const position = (along, out) => [
+    x + along * dx + out * tab * dy / length,
+    y + along * dy - out * tab * dx / length,
+  ];
+  context.lineTo(...position(0.39, 0));
+  context.bezierCurveTo(...position(0.49, 0), ...position(0.34, 10), ...position(0.5, 10));
+  context.bezierCurveTo(...position(0.66, 10), ...position(0.51, 0), ...position(0.61, 0));
+  context.lineTo(endX, endY);
+}
 
-  splitImageToPieces({ colLength = 6, rowLength = 6 } = {}) {
-    const colSize = this.imageInstance.getWidth() / colLength;
-    const rowSize = this.imageInstance.getHeight() / rowLength;
-    for (let row = 0; row < rowLength; row += 1) {
-      for (let col = 0; col < colLength; col += 1) {
-        const dataUrl = this.imageInstance.toDataURL({
-          left: colSize * col,
-          top: rowSize * row,
-          width: colSize,
-          height: rowSize,
-        });
-        const pieceOptions = {
-          content: dataUrl,
-          position: row * col,
-        };
-        const piece = new Piece(pieceOptions);
-        this.imagePieces.addPiece(piece);
-      }
-    }
-  }
+export default function makePieces(image, cols, rows) {
+  const width = cols * tileWidth;
+  const height = rows * tileHeight;
+  const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight);
+  const imageWidth = image.naturalWidth * scale;
+  const imageHeight = image.naturalHeight * scale;
+  const offsetX = (width - imageWidth) / 2;
+  const offsetY = (height - imageHeight) / 2;
+  const horizontal = (col, row) => (col + row) % 2 ? 1 : -1;
+  const vertical = (col, row) => (col + row) % 2 ? -1 : 1;
 
-  getImagePieces() {
-    return this.imagePieces.getPieces();
-  }
-
-  getImageElement() {
-    return this.imageElement;
-  }
+  return Array.from({ length: cols * rows }, (_, index) => {
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    const canvas = document.createElement('canvas');
+    canvas.width = (tileWidth + padding * 2) * resolution;
+    canvas.height = (tileHeight + padding * 2) * resolution;
+    const context = canvas.getContext('2d');
+    context.scale(resolution, resolution);
+    context.translate(padding, padding);
+    context.beginPath();
+    context.moveTo(0, 0);
+    drawEdge(context, 0, 0, tileWidth, 0, row === 0 ? 0 : -horizontal(col, row - 1));
+    drawEdge(context, tileWidth, 0, 0, tileHeight, col === cols - 1 ? 0 : vertical(col, row));
+    drawEdge(context, tileWidth, tileHeight, -tileWidth, 0, row === rows - 1 ? 0 : horizontal(col, row));
+    drawEdge(context, 0, tileHeight, 0, -tileHeight, col === 0 ? 0 : -vertical(col - 1, row));
+    context.closePath();
+    context.save();
+    context.clip();
+    context.fillStyle = '#d9cfb8';
+    context.fillRect(-padding, -padding, tileWidth + 2 * padding, tileHeight + 2 * padding);
+    context.drawImage(image, offsetX - col * tileWidth, offsetY - row * tileHeight, imageWidth, imageHeight);
+    context.restore();
+    context.lineWidth = 1;
+    context.strokeStyle = '#fff8e690';
+    context.stroke();
+    return { canvas, col, row, scale: 1 / resolution };
+  });
 }
