@@ -5,6 +5,30 @@ const boardWidth = 880;
 const boardHeight = 620;
 const allowedSizes = [4, 6, 8];
 
+function chooseGrid(aspectRatio, targetPieces) {
+  const minimum = Math.ceil(targetPieces * 0.8);
+  const maximum = Math.floor(targetPieces * 1.2);
+  let bestGrid;
+  let bestShapeError = Infinity;
+  let bestCountError = Infinity;
+
+  for (let rows = 1; rows <= maximum; rows++) {
+    for (let cols = Math.ceil(minimum / rows); cols <= Math.floor(maximum / rows); cols++) {
+      const tileAspect = aspectRatio * rows / cols;
+      const shapeError = Math.abs(Math.log(tileAspect));
+      const countError = Math.abs(cols * rows - targetPieces);
+      if (shapeError < bestShapeError - 1e-10 ||
+          (Math.abs(shapeError - bestShapeError) < 1e-10 && countError < bestCountError)) {
+        bestGrid = { cols, rows };
+        bestShapeError = shapeError;
+        bestCountError = countError;
+      }
+    }
+  }
+
+  return bestGrid;
+}
+
 const messages = document.documentElement.lang === 'ru' ? {
   invalid: 'Не удалось открыть изображение. Выберите другой файл.',
   fallback: 'Картина недоступна. Можно собрать изображение из примера.',
@@ -118,6 +142,12 @@ export default class Gameloop {
     this.image = image;
     this.painting = painting;
     this.preview.src = url;
+    const aspectRatio = image.naturalWidth / image.naturalHeight;
+    this.grids = new Map(allowedSizes.map(size => [size, chooseGrid(aspectRatio, size * size)]));
+    for (const option of this.difficulty.options) {
+      const { cols, rows } = this.grids.get(Number(option.value));
+      option.textContent = String(cols * rows);
+    }
     this.drawPieces();
     this.emitActivity('open');
     return true;
@@ -140,33 +170,37 @@ export default class Gameloop {
     this.completion.hidden = true;
     this.roundStarted = false;
     this.roundFinished = false;
-    const selected = Number(this.difficulty.value);
-    const size = allowedSizes.includes(selected) ? selected : 6;
+    const { cols, rows } = this.grids.get(Number(this.difficulty.value)) ?? this.grids.get(6);
     const { naturalWidth, naturalHeight } = this.image;
     const imageScale = Math.min(528 / naturalWidth, 396 / naturalHeight);
-    const tileWidth = naturalWidth * imageScale / size;
-    const tileHeight = naturalHeight * imageScale / size;
+    const tileWidth = naturalWidth * imageScale / cols;
+    const tileHeight = naturalHeight * imageScale / rows;
     const depth = Math.min(tileWidth, tileHeight) * 0.20;
     const padding = Math.ceil(depth + 2);
-    this.geometry = { cols: size, rows: size, tileWidth, tileHeight, padding, depth };
-    document.querySelector('#piece-count').textContent = `${size * size} ${messages.pieces}`;
-    const columns = Math.floor(boardWidth / (tileWidth + padding * 2));
-    const { rows } = this.geometry;
-    const slots = Array.from({ length: columns * rows }, (_, index) => index);
+    this.geometry = { cols, rows, tileWidth, tileHeight, padding, depth };
+    const pieces = cols * rows;
+    document.querySelector('#piece-count').textContent = `${pieces} ${messages.pieces}`;
+    const tiles = makePieces(this.image, this.geometry);
+    const { canvas: firstPiece, scale: pieceScale } = tiles[0];
+    const pieceWidth = firstPiece.width * pieceScale;
+    const pieceHeight = firstPiece.height * pieceScale;
+    const scatterCols = Math.min(pieces, Math.floor(boardWidth / pieceWidth));
+    const scatterRows = Math.min(Math.floor(boardHeight / pieceHeight), Math.max(rows, Math.ceil(pieces / scatterCols)));
+    const slots = Array.from({ length: scatterCols * scatterRows }, (_, index) => index);
     for (let index = slots.length - 1; index > 0; index--) {
       const other = Math.floor(Math.random() * (index + 1));
       [slots[index], slots[other]] = [slots[other], slots[index]];
     }
-    const columnWidth = boardWidth / columns;
-    const rowHeight = boardHeight / rows;
-    makePieces(this.image, this.geometry).forEach(({ canvas, col, row, scale }, index) => {
+    const columnWidth = boardWidth / scatterCols;
+    const rowHeight = boardHeight / scatterRows;
+    tiles.forEach(({ canvas, col, row, scale }, index) => {
       const slot = slots[index];
       const tile = new fabric.Image(canvas, {
         hasControls: false,
         hasBorders: false,
         perPixelTargetFind: true,
-        left: slot % columns * columnWidth,
-        top: Math.floor(slot / columns) * rowHeight + 8,
+        left: slot % scatterCols * columnWidth + (columnWidth - pieceWidth) / 2,
+        top: Math.floor(slot / scatterCols) * rowHeight + (rowHeight - pieceHeight) / 2,
         scaleX: scale,
         scaleY: scale,
       });
